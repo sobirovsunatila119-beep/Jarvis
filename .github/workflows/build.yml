@@ -10,7 +10,7 @@ jobs:
         with: {gradle-version: '8.7'}
       - name: Loyihani yaratish
         run: |
-          mkdir -p app/src/main/java/uz/jarvis
+          mkdir -p app/src/main/java/uz/jarvis app/src/main/res/drawable
           cat > settings.gradle << 'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -21,21 +21,35 @@ jobs:
           android {
             namespace 'uz.jarvis'
             compileSdk 34
-            defaultConfig { applicationId 'uz.jarvis'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+            defaultConfig { applicationId 'uz.jarvis'; minSdk 24; targetSdk 34; versionCode 3; versionName '3.0' }
           }
+          EOF
+          cat > app/src/main/res/drawable/icon.xml << 'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+            <solid android:color="#06202E"/>
+            <stroke android:width="6dp" android:color="#22D3EE"/>
+            <size android:width="48dp" android:height="48dp"/>
+          </shape>
           EOF
           cat > app/src/main/AndroidManifest.xml << 'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
-            <queries><intent>
-              <action android:name="android.intent.action.MAIN"/>
-              <category android:name="android.intent.category.LAUNCHER"/>
-            </intent></queries>
-            <application android:label="JARVIS" android:theme="@android:style/Theme.Material">
-              <activity android:name=".MainActivity" android:exported="true">
+            <queries>
+              <intent>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+              </intent>
+              <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+            </queries>
+            <application android:label="JARVIS" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
                 <intent-filter>
                   <action android:name="android.intent.action.MAIN"/>
                   <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+                <intent-filter>
+                  <action android:name="android.intent.action.ASSIST"/>
+                  <category android:name="android.intent.category.DEFAULT"/>
                 </intent-filter>
               </activity>
             </application>
@@ -44,43 +58,153 @@ jobs:
           cat > app/src/main/java/uz/jarvis/MainActivity.java << 'EOF'
           package uz.jarvis;
 
+          import android.animation.*;
           import android.app.Activity;
           import android.content.*;
           import android.content.pm.ResolveInfo;
+          import android.database.Cursor;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
           import android.hardware.camera2.*;
           import android.net.Uri;
           import android.os.Bundle;
-          import android.provider.AlarmClock;
+          import android.provider.*;
           import android.speech.RecognizerIntent;
+          import android.speech.tts.TextToSpeech;
+          import android.view.*;
           import android.widget.*;
           import java.util.*;
           import java.util.regex.*;
 
           public class MainActivity extends Activity {
             TextView out;
+            TextToSpeech tts;
+            boolean voice;
+            String sms = "";
+
+            int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
+            GradientDrawable bg(int radius, String... colors) {
+              int[] c = {Color.parseColor(colors[0]), Color.parseColor(colors[colors.length - 1])};
+              GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, c);
+              g.setCornerRadius(dp(radius));
+              g.setStroke(dp(1), Color.parseColor("#5522D3EE"));
+              return g;
+            }
+
+            TextView text(String s, int size, String color) {
+              TextView t = new TextView(this);
+              t.setText(s);
+              t.setTextSize(size);
+              t.setTextColor(Color.parseColor(color));
+              t.setGravity(Gravity.CENTER);
+              return t;
+            }
+
+            LinearLayout.LayoutParams lp(int w, int h) {
+              LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
+              p.setMargins(dp(5), dp(7), dp(5), dp(7));
+              p.gravity = Gravity.CENTER_HORIZONTAL;
+              return p;
+            }
 
             @Override
             protected void onCreate(Bundle b) {
               super.onCreate(b);
               LinearLayout box = new LinearLayout(this);
               box.setOrientation(LinearLayout.VERTICAL);
-              box.setPadding(40, 80, 40, 40);
-              out = new TextView(this);
-              out.setTextSize(22);
-              out.setText("Salom! Men JARVISman.");
+              box.setPadding(dp(18), dp(30), dp(18), dp(20));
+
+              TextView title = text("J A R V I S", 32, "#22D3EE");
+              title.setTypeface(Typeface.DEFAULT_BOLD);
+              title.setShadowLayer(24, 0, 0, Color.CYAN);
+              box.addView(title);
+              box.addView(text("\u25CF  TIZIM TAYYOR", 12, "#34D399"));
+              TextClock clock = new TextClock(this);
+              clock.setFormat24Hour("HH:mm");
+              clock.setFormat12Hour("HH:mm");
+              clock.setTextSize(44);
+              clock.setTextColor(Color.WHITE);
+              clock.setGravity(Gravity.CENTER);
+              box.addView(clock);
+
+              FrameLayout core = new FrameLayout(this);
+              String[][] rings = {{"#1122D3EE", "#1122D3EE"}, {"#3322D3EE", "#332563EB"}, {"#22D3EE", "#1D4ED8"}};
+              int[] sizes = {200, 160, 118};
+              for (int n = 0; n < 3; n++) {
+                View ring = new View(this);
+                ring.setBackground(bg(100, rings[n]));
+                core.addView(ring, new FrameLayout.LayoutParams(dp(sizes[n]), dp(sizes[n]), Gravity.CENTER));
+                if (n < 2) pulse(ring, 900 + n * 500);
+              }
+              core.addView(text("\uD83C\uDF99", 46, "#FFFFFF"), new FrameLayout.LayoutParams(-1, -1));
+              core.setOnClickListener(v -> listen());
+              box.addView(core, lp(dp(220), dp(220)));
+
+              out = text("Salom! Markazni bosing va gapiring.", 17, "#FFFFFF");
+              out.setBackground(bg(18, "#0B2233", "#0A1626"));
+              out.setPadding(dp(16), dp(16), dp(16), dp(16));
+              box.addView(out, lp(-1, -2));
+
+              String[][] quick = {
+                {"\u25B6 YouTube", "youtube och"}, {"\u2708 Telegram", "telegram och"},
+                {"\uD83D\uDCF7 Instagram", "instagram och"}, {"\uD83D\uDD26 Chiroq", "chiroqni yoq"},
+                {"\uD83C\uDF11 Ochirish", "chiroqni ochir"}, {"\u23F0 Budilnik", "budilnik"},
+                {"\u2699 Sozlamalar", "sozlamalar"}, {"\uD83E\uDD16 Yordamchi qilish", "yordamchi"}};
+              LinearLayout row = null;
+              for (int n = 0; n < quick.length; n++) {
+                if (n % 2 == 0) { row = new LinearLayout(this); box.addView(row); }
+                TextView q = text(quick[n][0], 15, "#FFFFFF");
+                q.setBackground(bg(18, "#123044", "#0B1B2B"));
+                final String cmd = quick[n][1];
+                q.setOnClickListener(v -> run(cmd));
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(62), 1);
+                p.setMargins(dp(5), dp(5), dp(5), dp(5));
+                row.addView(q, p);
+              }
+
               final EditText input = new EditText(this);
-              input.setHint("Buyruq yozing: youtube och");
-              Button send = new Button(this);
-              send.setText("Bajarish");
+              input.setHint("Buyruq yozing...");
+              input.setTextColor(Color.WHITE);
+              input.setHintTextColor(Color.GRAY);
+              box.addView(input, lp(-1, -2));
+              TextView send = text("BAJARISH", 16, "#FFFFFF");
+              send.setBackground(bg(18, "#0891B2", "#1D4ED8"));
               send.setOnClickListener(v -> run(input.getText().toString()));
-              Button mic = new Button(this);
-              mic.setText("\uD83C\uDF99 Gapirish");
-              mic.setOnClickListener(v -> listen());
-              box.addView(out);
-              box.addView(input);
-              box.addView(send);
-              box.addView(mic);
-              setContentView(box);
+              box.addView(send, lp(-1, dp(52)));
+
+              ScrollView scroll = new ScrollView(this);
+              scroll.setBackground(bg(0, "#020A12", "#07121F"));
+              scroll.setFillViewport(true);
+              scroll.addView(box);
+              setContentView(scroll);
+
+              tts = new TextToSpeech(this, s -> {
+                if (s == TextToSpeech.SUCCESS) voice = tts.setLanguage(new Locale("uz", "UZ")) >= 0;
+              });
+              if (Intent.ACTION_ASSIST.equals(getIntent().getAction())) listen();
+            }
+
+            @Override
+            protected void onNewIntent(Intent i) {
+              super.onNewIntent(i);
+              if (Intent.ACTION_ASSIST.equals(i.getAction())) listen();
+            }
+
+            void pulse(View v, int time) {
+              ObjectAnimator a = ObjectAnimator.ofPropertyValuesHolder(v,
+                  PropertyValuesHolder.ofFloat("scaleX", 0.9f, 1.08f),
+                  PropertyValuesHolder.ofFloat("scaleY", 0.9f, 1.08f));
+              a.setDuration(time);
+              a.setRepeatCount(ValueAnimator.INFINITE);
+              a.setRepeatMode(ValueAnimator.REVERSE);
+              a.start();
+            }
+
+            void say(String s) {
+              out.setText(s);
+              if (voice) tts.speak(s, TextToSpeech.QUEUE_FLUSH, null, "j");
             }
 
             void listen() {
@@ -88,34 +212,80 @@ jobs:
               i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
               i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "uz-UZ");
               try { startActivityForResult(i, 1); }
-              catch (Exception e) { out.setText("Ovoz tanish xizmati topilmadi"); }
+              catch (Exception e) { say("Ovoz tanish xizmati topilmadi"); }
             }
 
             @Override
             protected void onActivityResult(int req, int res, Intent data) {
-              if (req == 1 && res == RESULT_OK && data != null) {
+              if (res != RESULT_OK || data == null) return;
+              if (req == 1) {
                 ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
                 if (r != null && !r.isEmpty()) run(r.get(0));
+              } else if (req == 2) {
+                String[] col = {ContactsContract.CommonDataKinds.Phone.NUMBER};
+                try (Cursor c = getContentResolver().query(data.getData(), col, null, null, null)) {
+                  if (c != null && c.moveToFirst()) {
+                    Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(c.getString(0))));
+                    i.putExtra("sms_body", sms);
+                    startActivity(i);
+                  }
+                } catch (Exception e) { say("SMS ochilmadi"); }
               }
             }
 
-            void run(String text) {
-              String c = text.toLowerCase(Locale.ROOT).replaceAll("['\u2018\u2019\u02BB\u02BC`]", "")
+            void run(String s) {
+              String c = s.toLowerCase(Locale.ROOT).replaceAll("['\u2018\u2019\u02BB\u02BC`]", "")
                   .replace("jarvis", "").replace(",", "").trim();
-              out.setText("Buyruq: " + c);
+              if (c.isEmpty()) return;
               try {
-                if (c.contains("chiroq")) torch(!c.contains("ochir"));
-                else if (c.contains("budilnik")) alarm(c);
+                if (c.contains("xabar") || c.startsWith("sms")) message(s, c);
+                else if (c.contains("chiroq")) {
+                  boolean on = !c.contains("ochir");
+                  torch(on);
+                  say(on ? "Chiroq yoqildi" : "Chiroq ochirildi");
+                } else if (c.contains("budilnik")) alarm(c);
+                else if (c.contains("yordamchi")) startActivity(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS));
+                else if (c.contains("soat")) say("Hozir soat " + new java.text.SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date()));
+                else if (c.startsWith("salom")) say("Salom! Sizga qanday yordam beray?");
+                else if (c.contains("sozlama")) startActivity(new Intent(Settings.ACTION_SETTINGS));
+                else if (c.contains("youtube") && c.contains("qidir"))
+                  view("https://www.youtube.com/results?search_query=" + Uri.encode(c.replaceAll("youtube(dan|da)?|qidir", "").trim()));
                 else if (c.endsWith(" och")) open(c.substring(0, c.length() - 4).replaceAll("ni$", "").trim());
-                else web(c);
-              } catch (Exception e) { out.setText("Bajarib bolmadi: " + e.getMessage()); }
+                else view("https://www.google.com/search?q=" + Uri.encode(c));
+              } catch (Exception e) { say("Bajarib bolmadi"); }
+            }
+
+            void message(String original, String c) {
+              String msg = original.replaceFirst("(?i)^.*?(xabar|sms)[\\s:,]*", "").trim();
+              if (msg.isEmpty()) { say("Xabar matnini ham ayting"); return; }
+              if (c.contains("telegram")) share("org.telegram.messenger", msg);
+              else if (c.contains("instagram")) share("com.instagram.android", msg);
+              else {
+                sms = msg;
+                say("Kontaktni tanlang");
+                startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), 2);
+              }
+            }
+
+            void share(String app, String msg) {
+              Intent i = new Intent(Intent.ACTION_SEND);
+              i.setType("text/plain");
+              i.putExtra(Intent.EXTRA_TEXT, msg);
+              i.setPackage(app);
+              say("Kimga yuborishni tanlang");
+              startActivity(i);
+            }
+
+            void view(String url) {
+              say("Qidiryapman");
+              startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
             }
 
             void torch(boolean on) throws Exception {
               CameraManager m = (CameraManager) getSystemService(CAMERA_SERVICE);
               for (String id : m.getCameraIdList()) {
-                Boolean flash = m.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
-                if (flash != null && flash) { m.setTorchMode(id, on); return; }
+                Boolean f = m.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                if (f != null && f) { m.setTorchMode(id, on); return; }
               }
             }
 
@@ -134,17 +304,18 @@ jobs:
               for (ResolveInfo a : getPackageManager().queryIntentActivities(q, 0)) {
                 String label = a.loadLabel(getPackageManager()).toString().toLowerCase(Locale.ROOT);
                 if (!name.isEmpty() && label.contains(name)) {
+                  say("Ochyapman");
                   startActivity(getPackageManager().getLaunchIntentForPackage(a.activityInfo.packageName));
                   return;
                 }
               }
-              out.setText("Ilova topilmadi: " + name);
+              say("Ilova topilmadi: " + name);
             }
 
-            void web(String c) {
-              if (c.isEmpty()) return;
-              startActivity(new Intent(Intent.ACTION_VIEW,
-                  Uri.parse("https://www.google.com/search?q=" + Uri.encode(c))));
+            @Override
+            protected void onDestroy() {
+              if (tts != null) tts.shutdown();
+              super.onDestroy();
             }
           }
           EOF
