@@ -1,6 +1,4 @@
-# Jarvis
-Jarvis
-name: Jarvis APK
+ name: Sunnatilla Poygasi APK
 on: [push, workflow_dispatch]
 jobs:
   apk:
@@ -12,7 +10,7 @@ jobs:
         with: {gradle-version: '8.7'}
       - name: Loyihani yaratish
         run: |
-          mkdir -p app/src/main/java/uz/jarvis/poyga app/src/main/assets
+          mkdir -p app/src/main/java/uz/jarvis/poyga app/src/main/assets app/src/main/res/drawable
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o app/src/main/assets/three.min.js
 
           cat > settings.gradle << 'EOF'
@@ -30,9 +28,20 @@ jobs:
           }
           EOF
 
+          cat > app/src/main/res/drawable/icon.xml << 'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#14305C" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#FFB300" android:pathData="M0,78h108v6h-108z"/>
+            <path android:fillColor="#E01B24" android:pathData="M10,70L12,56L28,52L42,36L68,36L82,52L96,56L98,70Z"/>
+            <path android:fillColor="#BFE3FF" android:pathData="M35,51L45,40L54,40L54,51ZM58,40L66,40L76,51L58,51Z"/>
+            <path android:fillColor="#111111" android:pathData="M18,72a11,11 0,1 0,22 0a11,11 0,1 0,-22 0M68,72a11,11 0,1 0,22 0a11,11 0,1 0,-22 0"/>
+            <path android:fillColor="#DDDDDD" android:pathData="M24,72a5,5 0,1 0,10 0a5,5 0,1 0,-10 0M74,72a5,5 0,1 0,10 0a5,5 0,1 0,-10 0"/>
+          </vector>
+          EOF
+
           cat > app/src/main/AndroidManifest.xml << 'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <application android:label="Jarvis Poyga" android:hardwareAccelerated="true">
+            <application android:label="Sunnatilla Poygasi" android:icon="@drawable/icon" android:hardwareAccelerated="true">
               <activity android:name=".MainActivity" android:exported="true"
                 android:screenOrientation="sensorLandscape"
                 android:configChanges="orientation|screenSize|keyboardHidden"
@@ -83,12 +92,16 @@ jobs:
           .b:active{background:#fff5}
           #hud{position:fixed;top:10px;left:16px;right:16px;display:flex;justify-content:space-between;font-size:20px;text-shadow:0 2px 4px #000}
           #spd{font-size:40px;font-weight:bold}
-          #msg{position:fixed;inset:0;background:#000a;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;text-align:center}
+          #ttl{font-size:44px;font-weight:900;font-style:italic;color:#ffc928;text-shadow:3px 3px 0 #b3121c}
+          #info{font-size:18px;margin:8px}#clr i{display:inline-block;width:38px;height:38px;border-radius:50%;margin:0 8px;border:3px solid #fff}
+          #go{margin-top:14px;font-size:24px;font-weight:bold;padding:10px 46px;border:0;border-radius:8px;background:#e01b24;color:#fff}
+          #msg{position:fixed;inset:0;justify-content:flex-start!important;padding-top:24px;background:linear-gradient(#000c,#0002 70%,#0008);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;text-align:center}
           </style></head><body>
           <div id="hud"><div><span id="spd">0</span> km/soat</div><div id="sc"></div></div>
           <div class="b" id="L" style="left:18px">◀</div><div class="b" id="R" style="left:122px">▶</div>
           <div class="b" id="S" style="right:122px;font-size:18px">TORMOZ</div><div class="b" id="G" style="right:18px;font-size:22px">GAZ</div>
-          <div id="msg">JARVIS POYGA<br><small>Boshlash uchun bosing</small></div>
+          <div class="b" id="N" style="right:70px;bottom:118px;font-size:18px;background:#06c8">NITRO</div>
+          <div id="msg"><div id="ttl">SUNNATILLA<br>POYGASI</div><div id="info">Mashina rangini tanlang</div><div id="clr"></div><button id="go">BOSHLASH</button></div>
           <script src="three.min.js"></script>
           <script>
           const T=THREE, $=i=>document.getElementById(i);
@@ -143,7 +156,7 @@ jobs:
           }
           const tire=std(0x111111,.9),chrome=std(0xd8dde2,.2,.9),glass=std(0x0c1622,.05,.9);
           function car(color){
-            const c=new T.Group(),paint=std(color,.25,.6);c.wheels=[];
+            const c=new T.Group(),paint=std(color,.25,.6);c.wheels=[];c.paint=paint;
             side([[-2.15,.42],[2.15,.42],[2.2,.72],[1.9,.9],[.8,1.05],[-1.75,1.1],[-2.15,.98]],1.7,paint,c);
             side([[-1.35,1.08],[.85,1.08],[.2,1.56],[-.8,1.58]],1.5,glass,c);
             side([[-.85,1.58],[.22,1.56],[.05,1.66],[-.7,1.67]],1.45,paint,c);
@@ -190,7 +203,7 @@ jobs:
 
           // Boshqaruv va ovoz
           const k={};
-          for(const id of['L','R','G','S']){
+          for(const id of['L','R','G','S','N']){
             const e=$(id),set=v=>ev=>{ev.preventDefault();k[id]=v};
             e.onpointerdown=set(1);e.onpointerup=e.onpointercancel=e.onpointerleave=set(0);
           }
@@ -205,7 +218,11 @@ jobs:
           let v=0,x=0,score=0,run=false,best=+localStorage.best||0;
           function reset(){v=20;x=0;score=0;traffic.forEach((t,i)=>spawn(t,45+i*35))}
           function spawn(t,d){t.d=d;t.x=[-3.8,0,3.8][Math.random()*3|0];t.v=14+Math.random()*12}
-          $('msg').onclick=()=>{sound();reset();run=true;$('msg').style.display='none'};
+          let nitro=50,money=0;
+          const coins=[],gold=std(0xffc400,.25,.8,0x664400);
+          for(let i=0;i<8;i++){const o=mesh(new T.CylinderGeometry(.6,.6,.12,20),gold,0,1,0,sc);o.rotation.x=Math.PI/2;coins.push({o,d:30+i*30,x:[-3.8,0,3.8][i%3]})}
+          for(const col of[0xc4101c,0x1256d6,0xf2b705,0x111111,0xf4f4f4]){const i=document.createElement('i');i.style.background='#'+col.toString(16).padStart(6,'0');i.onclick=()=>me.paint.color.setHex(col);$('clr').appendChild(i)}
+          $('go').onclick=()=>{sound();reset();nitro=50;money=0;run=true;$('msg').style.display='none'};
           reset();v=0;
 
           let last=performance.now();
@@ -213,7 +230,9 @@ jobs:
             requestAnimationFrame(loop);
             const dt=Math.min((now-last)/1000,.05);last=now;
             if(run){
-              v+=(k.S?-45:k.G?16*(1-v/85):-5)*dt; v=Math.max(0,v);
+              const boost=k.N&&nitro>0; if(boost)nitro=Math.max(0,nitro-25*dt);
+              v+=(k.S?-45:boost?30*(1-v/105):k.G?16*(1-v/85):-5)*dt; v=Math.max(0,v);
+              for(const c of coins){c.d-=v*dt;if(Math.abs(c.d)<3&&Math.abs(c.x-x)<1.6){money++;score+=100;nitro=Math.min(100,nitro+15);c.d=-20}if(c.d<-15){c.d+=240;c.x=[-3.8,0,3.8][Math.random()*3|0]}}
               const steer=(k.R?1:0)-(k.L?1:0);
               x+=steer*Math.min(v/4,9)*dt; x-=slope(dist+8)*v*v*.0006*dt;
               if(Math.abs(x)>5){x=Math.sign(x)*5;v*=1-.8*dt}
@@ -227,7 +246,7 @@ jobs:
                 if(Math.abs(t.d)<4.3&&Math.abs(t.x-x)<1.85){
                   run=false;best=Math.max(best,score|0);localStorage.best=best;
                   navigator.vibrate&&navigator.vibrate(300);
-                  $('msg').innerHTML='AVARIYA!<br>Ochko: '+(score|0)+'<br><small>Rekord: '+best+'<br>Qayta o\'ynash uchun bosing</small>';
+                  $('ttl').textContent='AVARIYA!';$('info').textContent='Ochko: '+(score|0)+'  Tanga: '+money+'  Rekord: '+best;$('go').textContent='QAYTA O\u2019YNASH';
                   $('msg').style.display='flex';v=0;
                 }
               }
@@ -247,10 +266,12 @@ jobs:
               if(run){it.d-=v*dt;if(it.d<-15)it.d+=350}
               it.o.position.set(cx(it.d)+it.off,0,-it.d);
             }
-            cam.position.set(x*.7,3.6,8.2); cam.lookAt(x*.85,1.2,-8);
+            coins.forEach(c=>{c.o.position.set(cx(c.d)+c.x,1,-c.d);c.o.rotation.z+=3*dt});
+            if(run){cam.position.set(x*.7,3.6,8.2);cam.lookAt(x*.85,1.2,-8)}
+            else{const a=now/2500;cam.position.set(x+Math.sin(a)*7,2.6,Math.cos(a)*7);cam.lookAt(x,1.6,0)}
             cam.fov=62+v*.18; cam.updateProjectionMatrix();
             if(au){osc.frequency.value=45+(v%22)*4+v;vol.gain.value=run?.07:0}
-            $('spd').textContent=v*3.6|0; $('sc').textContent='Ochko: '+(score|0)+'  Rekord: '+best;
+            $('spd').textContent=v*3.6|0; $('sc').textContent='Tanga: '+money+'  Nitro: '+(nitro|0)+'%  Ochko: '+(score|0);
             ren.render(sc,cam);
           }
           requestAnimationFrame(loop);
@@ -260,5 +281,5 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: jarvis-poyga
+          name: sunnatilla-poygasi
           path: app/build/outputs/apk/debug/app-debug.apk
