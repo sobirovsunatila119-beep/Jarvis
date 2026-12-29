@@ -1,4 +1,4 @@
- name: Sunnatilla Poygasi APK
+name: Sunnatilla Poygasi APK
 on: [push, workflow_dispatch]
 jobs:
   apk:
@@ -201,6 +201,20 @@ jobs:
             mesh(new T.ConeGeometry(h*1.5,h,7),std(0x56627e,1),(i-11)*38+Math.random()*20,h/2-3,-345-Math.random()*30,sc,false);
           }
 
+          // Osmon aksi (yaltiroq kuzov)
+          const env=tex(256,128,g=>{const a=g.createLinearGradient(0,0,0,128);a.addColorStop(0,'#1d3f72');a.addColorStop(.48,'#ffe0bd');a.addColorStop(.52,'#444444');a.addColorStop(1,'#111111');g.fillStyle=a;g.fillRect(0,0,256,128);g.fillStyle='#fff';for(let i=0;i<6;i++)g.fillRect(i*45,30,18,8)});
+          env.mapping=T.EquirectangularReflectionMapping;
+          const rt=new T.PMREMGenerator(ren).fromEquirectangular(env).texture;
+          sc.traverse(o=>{if(o.isMesh&&o.material.metalness>.5){o.material.envMap=rt;o.material.needsUpdate=true}});
+          // Shahar binolari
+          const win=tex(64,128,g=>{g.fillStyle='#2b3142';g.fillRect(0,0,64,128);for(let y=6;y<122;y+=12)for(let x=6;x<58;x+=13){g.fillStyle=Math.random()<.4?'#ffd978':'#56688a';g.fillRect(x,y,8,7)}});
+          const wall=new T.MeshStandardMaterial({map:win,roughness:.6,emissive:0xffffff,emissiveMap:win,emissiveIntensity:.25});
+          for(let i=0;i<28;i++){const b=new T.Group(),h=10+Math.random()*24;mesh(new T.BoxGeometry(9,h,9),wall,0,h/2,0,b,false);sc.add(b);items.push({o:b,d:i*12.5,off:(i%2?1:-1)*(46+Math.random()*12)})}
+          // Nitro olovi
+          const flames=[-.6,.6].map(px=>{const f=mesh(new T.ConeGeometry(.14,1.1,10),new T.MeshBasicMaterial({color:0x33bbff}),px,.45,2.85,me,false);f.rotation.x=Math.PI/2;f.visible=false;return f});
+          let count=0;
+          const big=document.createElement('div');big.style.cssText='position:fixed;top:28%;width:100%;text-align:center;font-size:72px;font-weight:900;text-shadow:0 4px 12px #000;pointer-events:none';document.body.appendChild(big);
+
           // Boshqaruv va ovoz
           const k={};
           for(const id of['L','R','G','S','N']){
@@ -222,15 +236,18 @@ jobs:
           const coins=[],gold=std(0xffc400,.25,.8,0x664400);
           for(let i=0;i<8;i++){const o=mesh(new T.CylinderGeometry(.6,.6,.12,20),gold,0,1,0,sc);o.rotation.x=Math.PI/2;coins.push({o,d:30+i*30,x:[-3.8,0,3.8][i%3]})}
           for(const col of[0xc4101c,0x1256d6,0xf2b705,0x111111,0xf4f4f4]){const i=document.createElement('i');i.style.background='#'+col.toString(16).padStart(6,'0');i.onclick=()=>me.paint.color.setHex(col);$('clr').appendChild(i)}
-          $('go').onclick=()=>{sound();reset();nitro=50;money=0;run=true;$('msg').style.display='none'};
+          $('go').onclick=()=>{sound();reset();nitro=50;money=0;v=0;count=3;run=true;$('msg').style.display='none'};
           reset();v=0;
 
           let last=performance.now();
           function loop(now){
             requestAnimationFrame(loop);
             const dt=Math.min((now-last)/1000,.05);last=now;
-            if(run){
-              const boost=k.N&&nitro>0; if(boost)nitro=Math.max(0,nitro-25*dt);
+            if(run&&count>0){count-=dt;big.textContent=count>0?Math.ceil(count):''}
+            flames.forEach(f=>f.visible=false);
+            if(run&&count<=0){
+              const level=1+(dist/800|0); big.textContent=dist%800<60&&level>1?level+'-BOSQICH':'';
+              const boost=k.N&&nitro>0; flames.forEach(f=>{f.visible=!!boost;f.scale.y=.7+Math.random()*.7}); if(boost)nitro=Math.max(0,nitro-25*dt);
               v+=(k.S?-45:boost?30*(1-v/105):k.G?16*(1-v/85):-5)*dt; v=Math.max(0,v);
               for(const c of coins){c.d-=v*dt;if(Math.abs(c.d)<3&&Math.abs(c.x-x)<1.6){money++;score+=100;nitro=Math.min(100,nitro+15);c.d=-20}if(c.d<-15){c.d+=240;c.x=[-3.8,0,3.8][Math.random()*3|0]}}
               const steer=(k.R?1:0)-(k.L?1:0);
@@ -240,7 +257,7 @@ jobs:
               me.rotation.y+=(-steer*.1-me.rotation.y)*8*dt;
               me.rotation.z+=(steer*.035-me.rotation.z)*6*dt;
               for(const t of traffic){
-                t.d-=(v-t.v)*dt;
+                t.d-=(v-t.v-level*1.5)*dt;
                 if(t.d<-20)spawn(t,190+Math.random()*60);
                 if(t.d>270)t.d=270;
                 if(Math.abs(t.d)<4.3&&Math.abs(t.x-x)<1.85){
@@ -263,11 +280,11 @@ jobs:
               t.o.wheels.forEach(w=>w.rotation.x-=t.v*dt/.42);
             }
             for(const it of items){
-              if(run){it.d-=v*dt;if(it.d<-15)it.d+=350}
+              if(run&&count<=0){it.d-=v*dt;if(it.d<-15)it.d+=350}
               it.o.position.set(cx(it.d)+it.off,0,-it.d);
             }
             coins.forEach(c=>{c.o.position.set(cx(c.d)+c.x,1,-c.d);c.o.rotation.z+=3*dt});
-            if(run){cam.position.set(x*.7,3.6,8.2);cam.lookAt(x*.85,1.2,-8)}
+            if(run){const q=k.N&&nitro>0&&count<=0?.07:0;cam.position.set(x*.7+(Math.random()-.5)*q,3.6+(Math.random()-.5)*q,8.2);cam.lookAt(x*.85,1.2,-8)}
             else{const a=now/2500;cam.position.set(x+Math.sin(a)*7,2.6,Math.cos(a)*7);cam.lookAt(x,1.6,0)}
             cam.fov=62+v*.18; cam.updateProjectionMatrix();
             if(au){osc.frequency.value=45+(v%22)*4+v;vol.gain.value=run?.07:0}
