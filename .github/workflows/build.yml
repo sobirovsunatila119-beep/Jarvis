@@ -1,0 +1,155 @@
+name: Jarvis APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Loyihani yaratish
+        run: |
+          mkdir -p app/src/main/java/uz/jarvis
+          cat > settings.gradle << 'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > app/build.gradle << 'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'uz.jarvis'
+            compileSdk 34
+            defaultConfig { applicationId 'uz.jarvis'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml << 'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
+            <queries><intent>
+              <action android:name="android.intent.action.MAIN"/>
+              <category android:name="android.intent.category.LAUNCHER"/>
+            </intent></queries>
+            <application android:label="JARVIS" android:theme="@android:style/Theme.Material">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/uz/jarvis/MainActivity.java << 'EOF'
+          package uz.jarvis;
+
+          import android.app.Activity;
+          import android.content.*;
+          import android.content.pm.ResolveInfo;
+          import android.hardware.camera2.*;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.provider.AlarmClock;
+          import android.speech.RecognizerIntent;
+          import android.widget.*;
+          import java.util.*;
+          import java.util.regex.*;
+
+          public class MainActivity extends Activity {
+            TextView out;
+
+            @Override
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              LinearLayout box = new LinearLayout(this);
+              box.setOrientation(LinearLayout.VERTICAL);
+              box.setPadding(40, 80, 40, 40);
+              out = new TextView(this);
+              out.setTextSize(22);
+              out.setText("Salom! Men JARVISman.");
+              final EditText input = new EditText(this);
+              input.setHint("Buyruq yozing: youtube och");
+              Button send = new Button(this);
+              send.setText("Bajarish");
+              send.setOnClickListener(v -> run(input.getText().toString()));
+              Button mic = new Button(this);
+              mic.setText("\uD83C\uDF99 Gapirish");
+              mic.setOnClickListener(v -> listen());
+              box.addView(out);
+              box.addView(input);
+              box.addView(send);
+              box.addView(mic);
+              setContentView(box);
+            }
+
+            void listen() {
+              Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+              i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+              i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "uz-UZ");
+              try { startActivityForResult(i, 1); }
+              catch (Exception e) { out.setText("Ovoz tanish xizmati topilmadi"); }
+            }
+
+            @Override
+            protected void onActivityResult(int req, int res, Intent data) {
+              if (req == 1 && res == RESULT_OK && data != null) {
+                ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if (r != null && !r.isEmpty()) run(r.get(0));
+              }
+            }
+
+            void run(String text) {
+              String c = text.toLowerCase(Locale.ROOT).replaceAll("['\u2018\u2019\u02BB\u02BC`]", "")
+                  .replace("jarvis", "").replace(",", "").trim();
+              out.setText("Buyruq: " + c);
+              try {
+                if (c.contains("chiroq")) torch(!c.contains("ochir"));
+                else if (c.contains("budilnik")) alarm(c);
+                else if (c.endsWith(" och")) open(c.substring(0, c.length() - 4).replaceAll("ni$", "").trim());
+                else web(c);
+              } catch (Exception e) { out.setText("Bajarib bolmadi: " + e.getMessage()); }
+            }
+
+            void torch(boolean on) throws Exception {
+              CameraManager m = (CameraManager) getSystemService(CAMERA_SERVICE);
+              for (String id : m.getCameraIdList()) {
+                Boolean flash = m.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                if (flash != null && flash) { m.setTorchMode(id, on); return; }
+              }
+            }
+
+            void alarm(String c) {
+              Intent i = new Intent(AlarmClock.ACTION_SET_ALARM);
+              Matcher t = Pattern.compile("(\\d{1,2})[:. ](\\d{2})").matcher(c);
+              if (t.find()) {
+                i.putExtra(AlarmClock.EXTRA_HOUR, Integer.parseInt(t.group(1)));
+                i.putExtra(AlarmClock.EXTRA_MINUTES, Integer.parseInt(t.group(2)));
+              }
+              startActivity(i);
+            }
+
+            void open(String name) {
+              Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+              for (ResolveInfo a : getPackageManager().queryIntentActivities(q, 0)) {
+                String label = a.loadLabel(getPackageManager()).toString().toLowerCase(Locale.ROOT);
+                if (!name.isEmpty() && label.contains(name)) {
+                  startActivity(getPackageManager().getLaunchIntentForPackage(a.activityInfo.packageName));
+                  return;
+                }
+              }
+              out.setText("Ilova topilmadi: " + name);
+            }
+
+            void web(String c) {
+              if (c.isEmpty()) return;
+              startActivity(new Intent(Intent.ACTION_VIEW,
+                  Uri.parse("https://www.google.com/search?q=" + Uri.encode(c))));
+            }
+          }
+          EOF
+      - run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
