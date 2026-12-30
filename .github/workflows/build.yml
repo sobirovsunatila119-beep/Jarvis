@@ -1,4 +1,4 @@
-name: Sunnatilla Poygasi APK
+name: Damas Taksi APK
 on: [push, workflow_dispatch]
 jobs:
   apk:
@@ -10,7 +10,7 @@ jobs:
         with: {gradle-version: '8.7'}
       - name: Loyihani yaratish
         run: |
-          mkdir -p app/src/main/java/uz/jarvis/poyga app/src/main/assets app/src/main/res/drawable
+          mkdir -p app/src/main/java/uz/jarvis/taksi app/src/main/assets app/src/main/res/drawable
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o app/src/main/assets/three.min.js
 
           for f in shaders/CopyShader shaders/LuminosityHighPassShader postprocessing/EffectComposer postprocessing/RenderPass postprocessing/ShaderPass postprocessing/UnrealBloomPass; do
@@ -26,9 +26,9 @@ jobs:
           cat > app/build.gradle << 'EOF'
           plugins { id 'com.android.application' version '8.5.2' }
           android {
-            namespace 'uz.jarvis.poyga'
+            namespace 'uz.jarvis.taksi'
             compileSdk 34
-            defaultConfig { applicationId 'uz.jarvis.poyga'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+            defaultConfig { applicationId 'uz.jarvis.taksi'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
           }
           EOF
 
@@ -45,7 +45,7 @@ jobs:
 
           cat > app/src/main/AndroidManifest.xml << 'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <application android:label="Sunnatilla Poygasi" android:icon="@drawable/icon" android:hardwareAccelerated="true">
+            <application android:label="Damas Taksi" android:icon="@drawable/icon" android:hardwareAccelerated="true">
               <activity android:name=".MainActivity" android:exported="true"
                 android:screenOrientation="sensorLandscape"
                 android:configChanges="orientation|screenSize|keyboardHidden"
@@ -59,8 +59,8 @@ jobs:
           </manifest>
           EOF
 
-          cat > app/src/main/java/uz/jarvis/poyga/MainActivity.java << 'EOF'
-          package uz.jarvis.poyga;
+          cat > app/src/main/java/uz/jarvis/taksi/MainActivity.java << 'EOF'
+          package uz.jarvis.taksi;
           import android.app.Activity;
           import android.os.Bundle;
           import android.view.View;
@@ -99,15 +99,17 @@ jobs:
           #spd{font-size:54px;font-weight:900;font-style:italic}#trk{width:150px;height:8px;background:#fff4}#bar{height:100%;width:0;background:repeating-linear-gradient(105deg,#d8ff3e 0 6px,transparent 6px 9px)}
           #ttl br{display:none}#ttl{font-size:40px;font-weight:900;font-style:italic;color:#ffc928;text-shadow:3px 3px 0 #b3121c}
           #info{font-size:18px;margin:8px}#clr i{display:inline-block;width:30px;height:30px;border-radius:50%;margin:0 4px;border:3px solid #fff}
-          #go{margin-top:14px;font-size:24px;font-weight:bold;padding:10px 46px;border:0;border-radius:8px;background:#e01b24;color:#fff}
+          #shop button{margin:8px 6px;padding:8px 12px;border-radius:8px;border:2px solid #ffc928;background:#000a;color:#fff;font-size:15px}
+          #go{margin-top:8px;font-size:24px;font-weight:bold;padding:10px 46px;border:0;border-radius:8px;background:#e01b24;color:#fff}
           #msg{position:fixed;inset:0;justify-content:flex-start!important;padding-top:24px;background:linear-gradient(#000c,#0002 70%,#0008);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;text-align:center}
           </style></head><body>
           <div style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 45%,#000b)"></div>
+          <div id="task" style="position:fixed;top:78px;width:100%;text-align:center;font-size:20px;font-weight:bold;color:#ffe066;text-shadow:0 2px 6px #000;pointer-events:none"></div>
           <div id="hud"><div><span id="spd">0</span> km/h<div id="trk"><div id="bar"></div></div></div><div id="sc"></div></div>
           <div class="b" id="L" style="left:28px">◀</div><div class="b" id="R" style="left:136px">▶</div>
           <div class="b" id="S" style="right:136px;font-size:16px">TORMOZ</div><div class="b" id="G" style="right:28px;font-size:22px">GAZ</div>
           <div class="b" id="N" style="right:82px;bottom:118px;font-size:18px;background:#06c8">NITRO</div>
-          <div id="msg"><div id="ttl">SUNNATILLA<br>POYGASI</div><div id="info">Mashina rangini tanlang</div><div id="clr"></div><button id="go">BOSHLASH</button></div>
+          <div id="msg"><div id="ttl">DAMAS<br>TAKSI</div><div id="info">Yo‘lovchi yonida o‘ng qatorda to‘xtang</div><div id="clr"></div><button id="go">ISHNI BOSHLASH</button><div id="shop"><button id="ue"></button><button id="ub"></button></div></div>
           <script src="three.min.js"></script><script src="CopyShader.js"></script><script src="LuminosityHighPassShader.js"></script><script src="EffectComposer.js"></script><script src="RenderPass.js"></script><script src="ShaderPass.js"></script><script src="UnrealBloomPass.js"></script>
           <script>
           const T=THREE, $=i=>document.getElementById(i);
@@ -308,13 +310,47 @@ jobs:
           // O'yin
           let v=0,x=0,score=0,run=false,best=+localStorage.best||0;
           function reset(){v=20;x=0;score=0;traffic.forEach((t,i)=>spawn(t,45+i*28))}
-          function spawn(t,d){t.d=d;t.x=[-6.6,-3.3,0,3.3,6.6][Math.random()*5|0];t.v=(t.x<0?-1:1)*(12+Math.random()*10)}
+          function spawn(t,d){t.d=d;t.x=[-6.6,-3.3,0,3.3][Math.random()*4|0];t.v=(t.x<0?-1:1)*(12+Math.random()*10)}
           let nitro=50,money=0;
           const coins=[],gold=std(0xffc400,.25,.8,0x664400);
           for(let i=0;i<8;i++){const o=mesh(new T.CylinderGeometry(.6,.6,.12,20),gold,0,1,0,sc);o.rotation.x=Math.PI/2;coins.push({o,d:30+i*30,x:[-3.8,0,3.8][i%3]})}
           for(const col of[0xeadfc4,0xff7a00,0xc4101c,0x1256d6,0xf2b705,0x111111,0xf4f4f4]){const i=document.createElement('i');i.style.background='#'+col.toString(16).padStart(6,'0');i.onclick=()=>me.paint.color.setHex(col);$('clr').appendChild(i)}
-          $('go').onclick=()=>{sound();reset();nitro=50;money=0;v=0;count=3;run=true;$('msg').style.display='none'};
+          $('go').onclick=()=>{sound();reset();nitro=50;money=0;v=0;count=3;run=true;fuel=100;earned=0;trips=0;x=6.6;newPick();$('msg').style.display='none'};
           reset();v=0;
+
+          // Taksi
+          coins.forEach(c=>sc.remove(c.o));coins.length=0;
+          const sv=Object.assign({m:0,e:0,b:0},JSON.parse(localStorage.taxi||'{}'));
+          const save=()=>localStorage.taxi=JSON.stringify(sv);
+          const mark=new T.Group();sc.add(mark);
+          const ringM=new T.MeshBasicMaterial({color:0x30ff70});
+          const ring=mesh(new T.TorusGeometry(1.7,.14,8,32),ringM,0,.1,0,mark,false);ring.rotation.x=Math.PI/2;
+          const beam=mesh(new T.CylinderGeometry(1.5,1.5,7,20,1,true),new T.MeshBasicMaterial({color:0x30ff70,transparent:true,opacity:.18,side:T.DoubleSide,depthWrite:false}),0,3.5,0,mark,false);
+          const man=new T.Group();mark.add(man);man.position.x=2.2;
+          mesh(new T.CylinderGeometry(.28,.36,1.1,10),std(0x2a6fd6),0,1.05,0,man);mesh(new T.SphereGeometry(.27,12,12),std(0xe0a67a),0,1.88,0,man);
+          for(const px of[-.15,.15])mesh(new T.BoxGeometry(.18,.55,.2),std(0x15161a),px,.27,0,man);
+          const hand=mesh(new T.BoxGeometry(.13,.8,.13),std(0x2a6fd6),-.45,1.65,0,man);
+          const places=['Chorsu bozori','Vokzal','Aeroport','Universitet','To‘yxona','Markaziy shifoxona','Sergeli','Yunusobod'];
+          let job,fuel=100,earned=0,trips=0,fare=0,note='',noteT=0;
+          const say=t=>{note=t;noteT=2.5};
+          function newPick(){job={drop:false,d:110+Math.random()*100};fare=0;man.visible=true;ringM.color.set(0x30ff70);beam.material.color.set(0x30ff70)}
+          function arrive(){
+            if(!job.drop){const d=250+Math.random()*500;job={drop:true,d,time:d/13+10,to:places[Math.random()*places.length|0]};fare=Math.round(d*30/500)*500;man.visible=false;ringM.color.set(0xffc400);beam.material.color.set(0xffc400);say('Yo‘lovchi chiqdi: '+job.to+'ga!')}
+            else{const tip=job.time>0?Math.round(job.time)*200:0,pay=(job.time>0?fare:Math.round(fare/2))+tip;sv.m+=pay;earned+=pay;trips++;save();say('+'+pay+' so‘m'+(tip?' (choychaqa bilan)':' (kechikdingiz)'));newPick()}
+          }
+          function taxi(dt){
+            noteT-=dt;fuel-=v*dt*(.055-sv.b*.008);job.d-=v*dt;if(job.drop)job.time-=dt;
+            if(Math.abs(job.d)<7&&x>4.5&&v<4)arrive();
+            else if(job.d<-12){job.d+=130;say('O‘tib ketdingiz! Oldinda to‘xtang')}
+            if(fuel<=0){run=false;v=0;$('ttl').textContent='YOQILG‘I TUGADI';$('info').textContent='Smena: '+earned+' so‘m, '+trips+' ta safar';$('msg').style.display='flex';shop()}
+          }
+          function shop(){
+            for(const[id,key,name] of[['ue','e','Dvigatel'],['ub','b','Tejamkor bak']]){
+              const price=(sv[key]+1)*40000,b=$(id);b.textContent=sv[key]>=4?name+': MAX':name+' '+(sv[key]+1)+' — '+price+' so‘m';
+              b.onclick=()=>{if(sv[key]<4&&sv.m>=price){sv.m-=price;sv[key]++;save();shop()}};
+            }
+          }
+          shop();newPick();
 
           let last=performance.now();
           function loop(now){
@@ -325,7 +361,7 @@ jobs:
             if(run&&count<=0){
               const level=1+(dist/800|0); big.textContent=dist%800<60&&level>1?level+'-BOSQICH':'';
               const boost=k.N&&nitro>0; flames.forEach(f=>{f.visible=!!boost;f.scale.y=.7+Math.random()*.7}); if(boost)nitro=Math.max(0,nitro-25*dt);
-              v+=(k.S?-45:boost?30*(1-v/105):k.G?16*(1-v/85):-5)*dt; v=Math.max(0,v);
+              v+=(k.S?-45:boost?30*(1-v/105):k.G?(15+sv.e*3)*(1-v/(55+sv.e*7)):-5)*dt; v=Math.max(0,v);
               for(const c of coins){c.d-=v*dt;if(Math.abs(c.d)<3&&Math.abs(c.x-x)<1.6){money++;score+=100;nitro=Math.min(100,nitro+15);c.d=-20}if(c.d<-15){c.d+=240;c.x=[-3.8,0,3.8][Math.random()*3|0]}}
               const steer=(k.R?1:0)-(k.L?1:0);
               x+=steer*Math.min(v/4,9)*dt; x-=slope(dist+8)*v*v*.0006*dt;
@@ -337,12 +373,7 @@ jobs:
                 t.d-=(v-t.v-level*1.5)*dt;
                 if(t.d<-20)spawn(t,190+Math.random()*60);
                 if(t.d>270)t.d=270;
-                if(Math.abs(t.d)<4.3&&Math.abs(t.x-x)<1.85){
-                  run=false;best=Math.max(best,score|0);localStorage.best=best;
-                  navigator.vibrate&&navigator.vibrate(300);
-                  $('ttl').textContent='AVARIYA!';$('info').textContent='Ochko: '+(score|0)+'  Tanga: '+money+'  Rekord: '+best;$('go').textContent='QAYTA O\u2019YNASH';
-                  $('msg').style.display='flex';v=0;
-                }
+                if(Math.abs(t.d)<4.3&&Math.abs(t.x-x)<1.85){v*=.25;sv.m=Math.max(0,sv.m-3000);fare=Math.round(fare*.8);say('Urildingiz! −3000 so‘m');spawn(t,170);save();navigator.vibrate&&navigator.vibrate(300)}
               }
             }
             for(const r of ribbons){
@@ -360,12 +391,16 @@ jobs:
               if(run&&count<=0){it.d-=v*dt;if(it.d<-15)it.d+=350}
               it.o.position.set(cx(it.d)+it.off,hy(it.d),-it.d);
             }
+            if(run&&count<=0)taxi(dt);
+            mark.position.set(cx(job.d)+7,hy(job.d),-job.d);hand.rotation.z=.5+Math.sin(now/150)*.35;
             coins.forEach(c=>{c.o.position.set(cx(c.d)+c.x,1+hy(c.d),-c.d);c.o.rotation.z+=3*dt});
             if(run){const q=k.N&&nitro>0&&count<=0?.07:0;cam.position.set(x*.7+(Math.random()-.5)*q,4.4+(Math.random()-.5)*q,9.6);cam.lookAt(x*.85,1.2,-8)}
             else{const a=now/2500;cam.position.set(x+Math.sin(a)*7,2.6,Math.cos(a)*7);cam.lookAt(x,1.6,0)}
             cam.fov=60+v*.14; cam.updateProjectionMatrix();
             if(au){osc.frequency.value=45+(v%22)*4+v;vol.gain.value=run?.07:0}
-            $('spd').textContent=v*3.6|0; $('sc').textContent='Tanga: '+money+'  Nitro: '+(nitro|0)+'%  Ochko: '+(score|0);
+            $('spd').textContent=v*3.6|0; $('sc').textContent=sv.m+' so‘m  ⛽'+Math.max(0,fuel|0)+'%';
+            if(run&&count<=0)big.textContent='';
+            $('task').textContent=!run?'':noteT>0?note:(job.drop?'📍 '+job.to+'  '+Math.max(0,job.d|0)+' m  ⏱ '+Math.max(0,job.time|0):'🙋 Yo‘lovchi: '+Math.max(0,job.d|0)+' m')+'  → o‘ng qator';
             myMir.position.set(me.position.x,0,0);myMir.rotation.set(0,me.rotation.y,-me.rotation.z);
             traffic.forEach(t=>{t.m.position.copy(t.o.position);t.m.rotation.y=t.o.rotation.y});
             drops.forEach((p,i)=>{p[1]-=22*dt;p[2]+=v*dt*.6;if(p[1]<0)p[1]+=14;if(p[2]>8)p[2]-=50;rp.set([p[0],p[1],p[2],p[0],p[1]+.55,p[2]-v*.012],i*6)});rg.attributes.position.needsUpdate=true;
@@ -379,5 +414,5 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: sunnatilla-poygasi
+          name: damas-taksi
           path: app/build/outputs/apk/debug/app-debug.apk
